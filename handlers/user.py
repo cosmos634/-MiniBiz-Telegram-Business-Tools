@@ -1,10 +1,13 @@
+from html import escape
+
 from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message, ReplyKeyboardRemove
 
+from config import ADMIN_IDS
 from database import create_order
-from keyboards import catalog_keyboard, contact_keyboard
+from keyboards import admin_order_keyboard, catalog_keyboard, contact_keyboard
 from products import PRODUCTS, get_product, get_product_image
 from states import OrderForm
 
@@ -41,8 +44,8 @@ async def product_handler(callback: CallbackQuery, state: FSMContext):
     await state.update_data(product_id=product_id)
     image_path = get_product_image(product)
     caption = (
-        f"<b>{product['name']}</b>\n"
-        f"{product['description']}\n"
+        f"<b>{escape(product['name'])}</b>\n"
+        f"{escape(product['description'])}\n"
         f"Narxi: <b>{money(product['price'])}</b>\n\n"
         "Nechta buyurtma qilmoqchisiz? Miqdorni raqam bilan yuboring."
     )
@@ -140,17 +143,14 @@ async def phone_handler(message: Message, state: FSMContext):
         reply_markup=ReplyKeyboardRemove(),
     )
 
-    from config import ADMIN_IDS
-    from keyboards import admin_order_keyboard
-
     admin_text = (
         f"🆕 <b>Yangi buyurtma №{order_id}</b>\n\n"
-        f"Mahsulot: {product['name']}\n"
+        f"Mahsulot: {escape(product['name'])}\n"
         f"Miqdor: {data['quantity']}\n"
         f"Narx: {money(product['price'])}\n"
         f"Jami: <b>{money(total)}</b>\n\n"
-        f"Mijoz: {data['customer_name']}\n"
-        f"Telefon: {phone}\n"
+        f"Mijoz: {escape(data['customer_name'])}\n"
+        f"Telefon: {escape(phone)}\n"
         f"Telegram ID: <code>{message.from_user.id}</code>"
     )
     for admin_id in ADMIN_IDS:
@@ -161,8 +161,7 @@ async def phone_handler(message: Message, state: FSMContext):
                 reply_markup=admin_order_keyboard(order_id),
             )
         except Exception:
-            # The order is already saved; a blocked/unreachable admin must not
-            # make the customer's checkout fail.
+            # The order is saved even if an admin is temporarily unreachable.
             pass
 
 
