@@ -48,6 +48,8 @@ def categories_keyboard(categories: list[dict]) -> InlineKeyboardMarkup:
         )]
         for category in categories
     ]
+    if not rows:
+        return None
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
