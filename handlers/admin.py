@@ -1,3 +1,5 @@
+from html import escape
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -35,11 +37,11 @@ async def orders_handler(message: Message):
         total = order["price"] * order["quantity"]
         text = (
             f"🧾 <b>Buyurtma №{order['id']}</b>\n"
-            f"Mahsulot: {order['product_name']}\n"
+            f"Mahsulot: {escape(order['product_name'])}\n"
             f"Miqdor: {order['quantity']}\n"
             f"Jami: {total:,} so'm\n"
-            f"Mijoz: {order['customer_name']}\n"
-            f"Telefon: {order['phone']}\n"
+            f"Mijoz: {escape(order['customer_name'])}\n"
+            f"Telefon: {escape(order['phone'])}\n"
             f"Holat: {STATUS_LABELS.get(order['status'], order['status'])}\n"
             f"Sana: {order['created_at']}"
         )
