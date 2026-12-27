@@ -63,6 +63,12 @@ async def show_product(target, category_id: str, index: int):
         await target.answer("В этой категории пока нет товаров.")
         return
 
+    if isinstance(target, CallbackQuery):
+        try:
+            await target.message.delete()
+        except Exception:
+            pass
+
     index = max(0, min(index, len(products) - 1))
     product = products[index]
     caption = (
