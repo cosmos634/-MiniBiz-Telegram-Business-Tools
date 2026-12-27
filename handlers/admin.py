@@ -76,7 +76,7 @@ def order_caption(order, items, index: int, total: int, status_filter: str) -> s
     return "\n".join(lines)
 
 
-async def show_order(target, status_filter: str, index: int):
+async def show_order(target, status_filter: str, index: int, edit_message: bool = False):
     orders = get_orders_by_status(status_filter)
     if not orders:
         await target.answer("В этом разделе пока нет заказов.")
@@ -89,7 +89,10 @@ async def show_order(target, status_filter: str, index: int):
     markup = admin_order_keyboard(
         order["id"], order["status"], index, len(orders), status_filter
     )
-    await target.answer(caption, reply_markup=markup)
+    if edit_message:
+        await target.edit_text(caption, reply_markup=markup)
+    else:
+        await target.answer(caption, reply_markup=markup)
 
 
 async def open_admin_panel(message: Message):
@@ -143,7 +146,7 @@ async def admin_order_navigation(callback: CallbackQuery):
         await callback.answer("Доступ запрещён.", show_alert=True)
         return
     _, status_filter, index = callback.data.split(":")
-    await show_order(callback.message, status_filter, int(index))
+    await show_order(callback.message, status_filter, int(index), edit_message=True)
     await callback.answer()
 
 
