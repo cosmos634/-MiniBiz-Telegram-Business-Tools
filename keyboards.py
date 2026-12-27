@@ -5,48 +5,137 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
 )
 
+BTN_CATALOG = "🛍 Каталог"
+BTN_CART = "🧺 Корзина"
+BTN_MY_ORDERS = "📦 Мои заказы"
+BTN_CONTACT = "✉️ Связаться с нами"
 
-def catalog_keyboard(products: list[dict]) -> InlineKeyboardMarkup:
+BTN_ADMIN = "⚙️ Панель администратора"
+BTN_PENDING = "🆕 Новые"
+BTN_ACCEPTED = "✅ Принятые"
+BTN_REJECTED = "❌ Отклонённые"
+BTN_COMPLETED = "📦 Завершённые"
+BTN_ALL_ORDERS = "📋 Все заказы"
+
+
+def user_main_keyboard(is_admin: bool = False) -> ReplyKeyboardMarkup:
     rows = [
-        [
-            InlineKeyboardButton(
-                text=f"{product['name']} — {product['price']:,}",
-                callback_data=f"product:{product['id']}",
-            )
-        ]
-        for product in products
+        [KeyboardButton(text=BTN_CATALOG), KeyboardButton(text=BTN_CART)],
+        [KeyboardButton(text=BTN_MY_ORDERS), KeyboardButton(text=BTN_CONTACT)],
     ]
+    if is_admin:
+        rows.append([KeyboardButton(text=BTN_ADMIN)])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+
+
+def admin_main_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=BTN_PENDING), KeyboardButton(text=BTN_ACCEPTED)],
+            [KeyboardButton(text=BTN_REJECTED), KeyboardButton(text=BTN_COMPLETED)],
+            [KeyboardButton(text=BTN_ALL_ORDERS)],
+            [KeyboardButton(text=BTN_CATALOG), KeyboardButton(text=BTN_CART)],
+        ],
+        resize_keyboard=True,
+    )
+
+
+def categories_keyboard(categories: list[dict]) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(
+            text=category["name"],
+            callback_data=f"category:{category['id']}",
+        )]
+        for category in categories
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def product_keyboard(category_id: str, index: int, total: int, product_id: int):
+    navigation = []
+    if total > 1:
+        navigation.append(InlineKeyboardButton(
+            text="◀️ Назад",
+            callback_data=f"product_nav:{category_id}:{max(0, index - 1)}",
+        ))
+        navigation.append(InlineKeyboardButton(
+            text=f"{index + 1}/{total}",
+            callback_data="catalog:noop",
+        ))
+        navigation.append(InlineKeyboardButton(
+            text="Вперёд ▶️",
+            callback_data=f"product_nav:{category_id}:{min(total - 1, index + 1)}",
+        ))
+
+    rows = []
+    if navigation:
+        rows.append(navigation)
+    rows.append([
+        InlineKeyboardButton(
+            text="➕ В корзину",
+            callback_data=f"cart_add:{product_id}",
+        )
+    ])
+    rows.append([
+        InlineKeyboardButton(text="📂 Категории", callback_data="catalog:categories"),
+        InlineKeyboardButton(text="🧺 Корзина", callback_data="cart:show"),
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def cart_keyboard(items: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    for item in items:
+        product_id = item["product_id"]
+        rows.append([
+            InlineKeyboardButton(text=f"➖ {item['name']}", callback_data=f"cart_dec:{product_id}"),
+            InlineKeyboardButton(text=str(item["quantity"]), callback_data="catalog:noop"),
+            InlineKeyboardButton(text="➕", callback_data=f"cart_inc:{product_id}"),
+            InlineKeyboardButton(text="🗑", callback_data=f"cart_del:{product_id}"),
+        ])
+    if items:
+        rows.append([InlineKeyboardButton(text="Оформить заказ", callback_data="cart:checkout")])
+        rows.append([InlineKeyboardButton(text="Очистить корзину", callback_data="cart:clear")])
+    rows.append([InlineKeyboardButton(text="🛍 Продолжить покупки", callback_data="catalog:categories")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def contact_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="📱 Telefon raqamni yuborish", request_contact=True)]
+            [KeyboardButton(text="📱 Отправить мой номер", request_contact=True)]
         ],
         resize_keyboard=True,
         one_time_keyboard=True,
     )
 
 
-def admin_order_keyboard(order_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="✅ Qabul qilish",
-                    callback_data=f"order_status:{order_id}:accepted",
-                ),
-                InlineKeyboardButton(
-                    text="❌ Rad etish",
-                    callback_data=f"order_status:{order_id}:rejected",
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text="📦 Yakunlash",
-                    callback_data=f"order_status:{order_id}:completed",
-                )
-            ],
-        ]
-    )
+def admin_order_keyboard(order_id: int, status: str, index: int, total: int, status_filter: str):
+    rows = []
+    if total > 1:
+        rows.append([
+            InlineKeyboardButton(
+                text="◀️ Предыдущий",
+                callback_data=f"admin_order:{status_filter}:{max(0, index - 1)}",
+            ),
+            InlineKeyboardButton(
+                text=f"{index + 1}/{total}",
+                callback_data="catalog:noop",
+            ),
+            InlineKeyboardButton(
+                text="Следующий ▶️",
+                callback_data=f"admin_order:{status_filter}:{min(total - 1, index + 1)}",
+            ),
+        ])
+
+    if status == "pending":
+        rows.append([
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"order_status:{order_id}:accepted"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"order_status:{order_id}:rejected"),
+        ])
+    elif status == "accepted":
+        rows.append([
+            InlineKeyboardButton(text="📦 Завершить", callback_data=f"order_status:{order_id}:completed")
+        ])
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)

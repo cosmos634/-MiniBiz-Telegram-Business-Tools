@@ -5,16 +5,38 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 
 from config import ADMIN_IDS
-from database import get_order, get_recent_orders, update_order_status
-from keyboards import admin_order_keyboard
+from database import (
+    get_order,
+    get_order_counts,
+    get_order_items,
+    get_orders_by_status,
+    update_order_status,
+)
+from keyboards import (
+    BTN_ACCEPTED,
+    BTN_ADMIN,
+    BTN_ALL_ORDERS,
+    BTN_COMPLETED,
+    BTN_PENDING,
+    BTN_REJECTED,
+    admin_main_keyboard,
+    admin_order_keyboard,
+)
 
 router = Router()
 
 STATUS_LABELS = {
-    "pending": "⏳ Kutilmoqda",
-    "accepted": "✅ Qabul qilindi",
-    "rejected": "❌ Rad etildi",
-    "completed": "📦 Yakunlandi",
+    "pending": "🆕 Ожидает подтверждения",
+    "accepted": "✅ Принят",
+    "rejected": "❌ Отклонён",
+    "completed": "📦 Завершён",
+}
+FILTER_BUTTONS = {
+    BTN_PENDING: "pending",
+    BTN_ACCEPTED: "accepted",
+    BTN_REJECTED: "rejected",
+    BTN_COMPLETED: "completed",
+    BTN_ALL_ORDERS: "all",
 }
 
 
@@ -22,73 +44,142 @@ def is_admin(user_id: int) -> bool:
     return user_id in ADMIN_IDS
 
 
-@router.message(Command("orders"))
-async def orders_handler(message: Message):
-    if not is_admin(message.from_user.id):
-        await message.answer("Bu buyruq faqat adminlar uchun.")
-        return
+def money(value: int) -> str:
+    return f"{value:,} TJS"
 
-    orders = get_recent_orders()
+
+def order_caption(order, items, index: int, total: int, status_filter: str) -> str:
+    lines = [f"<b>ЗАКАЗ №{order['id']}</b>", ""]
+    for item in items:
+        lines.append(
+            f"• {escape(item['name'])} × {item['quantity']} "
+            f"— {money(item['price'] * item['quantity'])}"
+        )
+    username = (
+        f'<a href="https://t.me/{escape(order["username"])}">@{escape(order["username"])}</a>'
+        if order["username"]
+        else "не указан"
+    )
+    lines.extend([
+        "",
+        f"<b>Итого:</b> {money(order['price'])}",
+        f"<b>Статус:</b> {STATUS_LABELS.get(order['status'], order['status'])}",
+        "",
+        f"<b>Клиент:</b> {escape(order['customer_name'])}",
+        f"<b>Телефон:</b> {escape(order['phone'])}",
+        f"<b>Username:</b> {username}",
+        f"<b>Telegram ID:</b> <code>{order['telegram_id']}</code>",
+        f"<b>Дата:</b> {order['created_at']}",
+        "",
+        f"<i>Заказ {index + 1} из {total}</i>",
+    ])
+    return "\n".join(lines)
+
+
+async def show_order(target, status_filter: str, index: int):
+    orders = get_orders_by_status(status_filter)
     if not orders:
-        await message.answer("Hozircha buyurtmalar yo'q.")
+        await target.answer("В этом разделе пока нет заказов.")
         return
 
-    for order in orders:
-        total = order["price"] * order["quantity"]
-        text = (
-            f"🧾 <b>Buyurtma №{order['id']}</b>\n"
-            f"Mahsulot: {escape(order['product_name'])}\n"
-            f"Miqdor: {order['quantity']}\n"
-            f"Jami: {total:,} so'm\n"
-            f"Mijoz: {escape(order['customer_name'])}\n"
-            f"Telefon: {escape(order['phone'])}\n"
-            f"Holat: {STATUS_LABELS.get(order['status'], order['status'])}\n"
-            f"Sana: {order['created_at']}"
-        )
-        markup = (
-            admin_order_keyboard(order["id"])
-            if order["status"] == "pending"
-            else None
-        )
-        await message.answer(text, reply_markup=markup)
+    index = max(0, min(index, len(orders) - 1))
+    order = orders[index]
+    items = get_order_items(order["id"])
+    caption = order_caption(order, items, index, len(orders), status_filter)
+    markup = admin_order_keyboard(
+        order["id"], order["status"], index, len(orders), status_filter
+    )
+    await target.answer(caption, reply_markup=markup)
+
+
+async def open_admin_panel(message: Message):
+    counts = get_order_counts()
+    await message.answer(
+        "<b>MINIBIZ · ADMIN</b>\n"
+        "<i>Панель управления заказами</i>\n\n"
+        f"🆕 Новые: <b>{counts.get('pending', 0)}</b>\n"
+        f"✅ Принятые: <b>{counts.get('accepted', 0)}</b>\n"
+        f"❌ Отклонённые: <b>{counts.get('rejected', 0)}</b>\n"
+        f"📦 Завершённые: <b>{counts.get('completed', 0)}</b>\n\n"
+        "Выберите нужный раздел.",
+        reply_markup=admin_main_keyboard(),
+    )
+
+
+@router.message(Command("admin"))
+async def admin_command(message: Message):
+    if not is_admin(message.from_user.id):
+        await message.answer("Доступ запрещён.")
+        return
+    await open_admin_panel(message)
+
+
+@router.message(F.text == BTN_ADMIN)
+async def admin_panel_button(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    await open_admin_panel(message)
+
+
+@router.message(F.text.in_(list(FILTER_BUTTONS.keys())))
+async def admin_filter_button(message: Message):
+    if not is_admin(message.from_user.id):
+        await message.answer("Доступ запрещён.")
+        return
+    await show_order(message, FILTER_BUTTONS[message.text], 0)
+
+
+@router.message(Command("orders"))
+async def orders_command(message: Message):
+    if not is_admin(message.from_user.id):
+        await message.answer("Доступ запрещён.")
+        return
+    await show_order(message, "pending", 0)
+
+
+@router.callback_query(F.data.startswith("admin_order:"))
+async def admin_order_navigation(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён.", show_alert=True)
+        return
+    _, status_filter, index = callback.data.split(":")
+    await show_order(callback.message, status_filter, int(index))
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("order_status:"))
 async def order_status_handler(callback: CallbackQuery):
     if not is_admin(callback.from_user.id):
-        await callback.answer("Ruxsat yo'q.", show_alert=True)
+        await callback.answer("Доступ запрещён.", show_alert=True)
         return
 
     try:
         _, order_id_raw, status = callback.data.split(":")
         order_id = int(order_id_raw)
     except (ValueError, AttributeError):
-        await callback.answer("Noto'g'ri buyruq.", show_alert=True)
+        await callback.answer("Некорректная команда.", show_alert=True)
         return
 
     order = get_order(order_id)
     if order is None:
-        await callback.answer("Buyurtma topilmadi.", show_alert=True)
-        return
-
-    if order["status"] != "pending":
-        await callback.answer("Bu buyurtma avval boshqarilgan.", show_alert=True)
+        await callback.answer("Заказ не найден.", show_alert=True)
         return
 
     if not update_order_status(order_id, status):
-        await callback.answer("Holatni yangilab bo'lmadi.", show_alert=True)
+        await callback.answer("Статус уже изменён или переход недоступен.", show_alert=True)
         return
 
+    updated = get_order(order_id)
     await callback.message.edit_reply_markup(reply_markup=None)
-    await callback.answer("Buyurtma holati yangilandi.")
+    await callback.answer("Статус обновлён.")
     await callback.message.answer(
-        f"Buyurtma №{order_id}: {STATUS_LABELS[status]}"
+        f"Заказ №{order_id}: {STATUS_LABELS[updated['status']]}"
     )
 
     try:
         await callback.bot.send_message(
             order["telegram_id"],
-            f"Buyurtma №{order_id} holati: {STATUS_LABELS[status]}",
+            f"Статус вашего заказа №{order_id}: <b>{STATUS_LABELS[updated['status']]}</b>",
         )
     except Exception:
         pass

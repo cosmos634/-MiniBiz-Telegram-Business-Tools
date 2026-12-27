@@ -1,19 +1,22 @@
 # MiniBiz — Telegram Business Tools
 
-Minimal Telegram storefront MVP built with **aiogram 3** and Python's built-in **sqlite3**.
+Telegram-магазин на **aiogram 3** и стандартном **sqlite3**. Интерфейс бота — на русском языке.
 
-## MVP features
+## Возможности
 
-- Product catalog with optional product photos.
-- Product selection and quantity input.
-- Customer name and phone collection.
-- Orders saved in SQLite.
-- New-order notifications sent to configured admins.
-- Admin order controls: accept, reject, complete.
-- `/orders` command for the latest orders.
-- Ready-to-use `images/` directory for future product photos.
+- Категории и карточки товаров с фотографиями.
+- Переключение товаров кнопками «Назад / Вперёд».
+- Корзина с добавлением, уменьшением и удалением позиций.
+- Оформление одного заказа из нескольких товаров.
+- Сбор имени и номера телефона клиента.
+- Уведомление администраторов с контактами и username клиента.
+- Разделы админ-панели: новые, принятые, отклонённые, завершённые и все заказы.
+- Просмотр заказов по одному с навигацией.
+- Уведомление клиента при изменении статуса.
+- Сообщение администратору через кнопку «Связаться с нами».
+- SQLite хранит корзины, заказы и позиции заказа. Существующие заказы первой версии сохраняются.
 
-## Project structure
+## Структура
 
 ```text
 MiniBiz/
@@ -22,10 +25,14 @@ MiniBiz/
 │   ├── admin.py
 │   └── user.py
 ├── images/
-│   └── .gitkeep
-├── data/                 # SQLite database is created here
+│   ├── products/       # Фотографии товаров для каталога
+│   ├── landing_page_promo.png
+│   ├── cosmos_character_sheet.png
+│   ├── telegram_bot_developer_promo.png
+│   ├── restaurant_bot_promo.png
+│   └── character_sheet_duo.png
+├── data/               # SQLite создаётся автоматически
 ├── .env.example
-├── .gitignore
 ├── config.py
 ├── database.py
 ├── keyboards.py
@@ -35,67 +42,49 @@ MiniBiz/
 └── states.py
 ```
 
-## Setup
+## Запуск
 
-Python 3.10+ is recommended.
+Python 3.10+:
 
-1. Clone the repository:
+```bash
+git clone https://github.com/cosmos634/-MiniBiz-Telegram-Business-Tools.git
+cd -- -MiniBiz-Telegram-Business-Tools
+pip install -r requirements.txt
+cp .env.example .env
+nano .env
+python main.py
+```
 
-   ```bash
-   git clone https://github.com/cosmos634/-MiniBiz-Telegram-Business-Tools.git
-   cd -MiniBiz-Telegram-Business-Tools
-   ```
+В файле `.env` укажите:
 
-2. Create and activate a virtual environment (optional but recommended):
+```env
+BOT_TOKEN=your_bot_token
+ADMIN_IDS=123456789
+DB_PATH=data/minibiz.db
+```
 
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate
-   ```
+Укажите числовые Telegram ID администраторов через запятую. Каждый администратор должен хотя бы один раз открыть бота и отправить `/start`, чтобы бот мог присылать ему уведомления.
 
-   On Windows use `.venv\\Scripts\\activate`.
+## Как добавить фотографии товаров
 
-3. Install dependencies:
+1. Поместите файл, например `cappuccino.jpg`, в `images/products/`.
+2. В `products.py` у нужного товара укажите `"image": "cappuccino.jpg"`.
+3. Перезапустите бота.
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+Пять уже имеющихся изображений сохранены под понятными именами. Это рекламные/персонажные материалы, а не фотографии еды, поэтому они не назначены товарам каталога.
 
-4. Create your environment file:
+## Админ-панель
 
-   ```bash
-   cp .env.example .env
-   ```
+Отправьте `/admin`. Доступ имеют только ID из `ADMIN_IDS`.
 
-5. Edit `.env` and set:
+Статусы:
+- `pending` — новый заказ;
+- `accepted` — принят;
+- `rejected` — отклонён;
+- `completed` — завершён.
 
-   - `BOT_TOKEN`: token from BotFather.
-   - `ADMIN_IDS`: comma-separated Telegram numeric IDs, for example `123456789,987654321`.
-   - `DB_PATH`: SQLite path (default: `data/minibiz.db`).
+Принятый заказ можно завершить. Все списки показывают заказы по одному, с кнопками навигации.
 
-6. Run:
+## Примечание
 
-   ```bash
-   python main.py
-   ```
-
-The database and tables are created automatically on first start.
-
-## Add product images later
-
-Edit the `image` field for a product in `products.py`, then put the matching file inside `images/`.
-
-Example: product with `"image": "coffee.jpg"` will use `images/coffee.jpg`. If the image is absent, the bot sends a text product card instead.
-
-## Admin commands
-
-- `/orders` — show the 10 latest orders.
-- New order notifications include buttons to accept, reject, or complete an order.
-
-Only Telegram IDs listed in `ADMIN_IDS` can manage orders.
-
-## Notes
-
-- This is an MVP: it does not include online payments, a cart with multiple products, inventory tracking, or a web dashboard.
-- The admin must start the bot once (send `/start`) before Telegram allows the bot to message that admin.
-- Product catalog data is currently configured in `products.py`; orders are persisted in SQLite.
+Это MVP без онлайн-оплаты, складского учёта и веб-панели. Демонстрационные товары и цены находятся в `products.py`; замените их на реальные перед запуском магазина.
