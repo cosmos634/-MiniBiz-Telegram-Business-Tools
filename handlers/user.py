@@ -102,9 +102,9 @@ async def render_cart(message: Message, telegram_id: int | None = None, edit: bo
     if not rows:
         text = "<b>ВАША КОРЗИНА</b>\nПока здесь пусто. Загляните в каталог и добавьте товары."
         if edit and message.photo:
-            await message.edit_caption(caption=text)
+            await message.edit_caption(caption=text, reply_markup=None)
         elif edit:
-            await message.edit_text(text)
+            await message.edit_text(text, reply_markup=None)
         else:
             await message.answer(text)
         return
