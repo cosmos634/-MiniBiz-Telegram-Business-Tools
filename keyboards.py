@@ -16,6 +16,7 @@ BTN_ACCEPTED = "✅ Принятые"
 BTN_REJECTED = "❌ Отклонённые"
 BTN_COMPLETED = "📦 Завершённые"
 BTN_ALL_ORDERS = "📋 Все заказы"
+BTN_MANAGE_CATALOG = "🗂 Управление каталогом"
 
 
 def user_main_keyboard(is_admin: bool = False) -> ReplyKeyboardMarkup:
@@ -34,6 +35,7 @@ def admin_main_keyboard() -> ReplyKeyboardMarkup:
             [KeyboardButton(text=BTN_PENDING), KeyboardButton(text=BTN_ACCEPTED)],
             [KeyboardButton(text=BTN_REJECTED), KeyboardButton(text=BTN_COMPLETED)],
             [KeyboardButton(text=BTN_ALL_ORDERS)],
+            [KeyboardButton(text=BTN_MANAGE_CATALOG)],
             [KeyboardButton(text=BTN_CATALOG), KeyboardButton(text=BTN_CART)],
         ],
         resize_keyboard=True,
@@ -141,3 +143,28 @@ def admin_order_keyboard(order_id: int, status: str, index: int, total: int, sta
         ])
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+
+def catalog_admin_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="➕ Новая категория", callback_data="admcat:add_category")],
+        [InlineKeyboardButton(text="🍽 Добавить товар", callback_data="admcat:add_product")],
+        [InlineKeyboardButton(text="✏️ Изменить товар / фото", callback_data="admcat:edit_product")],
+        [InlineKeyboardButton(text="🗑 Удалить товар", callback_data="admcat:delete_product")],
+        [InlineKeyboardButton(text="✏️ Переименовать категорию", callback_data="admcat:rename_category")],
+    ])
+
+
+def catalog_category_select_keyboard(categories, action: str):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=row["name"], callback_data=f"admcat:{action}:{row['id']}")]
+        for row in categories
+    ])
+
+
+def catalog_product_select_keyboard(products, action: str):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=f"{row['name']} · {row['category_name']}", callback_data=f"admcat:{action}:{row['id']}")]
+        for row in products
+    ])
