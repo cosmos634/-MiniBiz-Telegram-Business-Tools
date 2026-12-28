@@ -50,11 +50,22 @@ def is_admin(user_id: int) -> bool:
     return user_id in ADMIN_IDS
 
 
-async def show_categories(message: Message):
-    await message.answer(
-        "<b>НАША КОЛЛЕКЦИЯ</b>\nВыберите категорию, чтобы посмотреть ассортимент.",
-        reply_markup=categories_keyboard(get_categories()),
+async def show_categories(target, edit: bool = False):
+    categories = get_categories()
+    text = (
+        "<b>КАТЕГОРИИ КАТАЛОГА</b>\\nВыберите раздел, чтобы посмотреть ассортимент."
+        if categories else
+        "<b>КАТАЛОГ ПОКА ПУСТ</b>\\nАдминистратор ещё не добавил категории."
     )
+    markup = categories_keyboard(categories)
+    if isinstance(target, CallbackQuery):
+        message = target.message
+        if message.photo:
+            await message.edit_caption(caption=text, reply_markup=markup)
+        else:
+            await message.edit_text(text, reply_markup=markup)
+    else:
+        await target.answer(text, reply_markup=markup)
 
 
 async def show_product(target, category_id: str, index: int, edit: bool = False):
@@ -157,10 +168,7 @@ async def catalog_button(message: Message, state: FSMContext):
 
 @router.callback_query(F.data == "catalog:categories")
 async def catalog_categories(callback: CallbackQuery):
-    await callback.message.answer(
-        "<b>КАТЕГОРИИ</b>\nВыберите раздел каталога.",
-        reply_markup=categories_keyboard(get_categories()),
-    )
+    await show_categories(callback, edit=True)
     await callback.answer()
 
 
