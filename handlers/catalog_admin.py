@@ -4,7 +4,7 @@ import sqlite3
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import ADMIN_IDS
 from database import (
@@ -25,11 +25,22 @@ def is_admin(user_id: int) -> bool:
 
 
 async def show_catalog_admin(message: Message):
-    await message.answer(
-        "<b>УПРАВЛЕНИЕ КАТАЛОГОМ</b>\n"
-        "Категории и товары хранятся в SQLite. Фотографии сохраняются как Telegram file_id.",
-        reply_markup=catalog_admin_keyboard(),
+    categories = get_categories()
+    products = get_products()
+    lines = ["КАТЕГОРИЯ                    ТОВАРОВ", "—" * 38]
+    for category in categories:
+        count = sum(1 for product in products if product["category_id"] == category["id"])
+        name = category["name"][:26]
+        lines.append(f"{name:<28} {count:>5}")
+    if not categories:
+        lines.append("Категорий пока нет.")
+    summary = (
+        f"<b>КАТАЛОГ · ОБЗОР</b>\\n"
+        f"Категорий: <b>{len(categories)}</b> · Товаров: <b>{len(products)}</b>\\n\\n"
+        f"<pre>{escape(chr(10).join(lines))}</pre>\\n"
+        "Выберите действие ниже."
     )
+    await message.answer(summary, reply_markup=catalog_admin_keyboard())
 
 
 @router.message(Command("catalog_admin"))
@@ -291,6 +302,65 @@ async def delete_product_confirmed(callback: CallbackQuery):
     delete_product(product_id)
     await callback.message.edit_text("Товар удалён из каталога.")
     await callback.answer("Удалено.")
+
+
+@router.callback_query(F.data == "admcat:delete_category")
+async def delete_category_start(callback: CallbackQuery, state: FSMContext):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён.", show_alert=True)
+        return
+    categories = get_categories()
+    if not categories:
+        await callback.answer("Категорий пока нет.", show_alert=True)
+        return
+    await state.clear()
+    await callback.message.answer(
+        "Выберите категорию. Все товары внутри неё тоже будут удалены:",
+        reply_markup=catalog_category_select_keyboard(categories, "deletecat"),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admcat:deletecat:"))
+async def delete_category_selected(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён.", show_alert=True)
+        return
+    category_id = int(callback.data.rsplit(":", 1)[1])
+    category = next((row for row in get_categories() if row["id"] == category_id), None)
+    if not category:
+        await callback.answer("Категория не найдена.", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"<b>Удалить категорию «{escape(category['name'])}»?</b>\\n"
+        "Все товары этой категории также будут удалены. Действие нельзя отменить.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🗑 Да, удалить", callback_data=f"admcat:deletecat_confirm:{category_id}")],
+            [InlineKeyboardButton(text="↩️ Отмена", callback_data="admcat:deletecat_cancel")],
+        ]),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admcat:deletecat_confirm:"))
+async def delete_category_confirmed(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён.", show_alert=True)
+        return
+    category_id = int(callback.data.rsplit(":", 1)[1])
+    category = next((row for row in get_categories() if row["id"] == category_id), None)
+    if not category:
+        await callback.answer("Категория уже удалена.", show_alert=True)
+        return
+    delete_category(category_id)
+    await callback.message.edit_text(f"Категория «{escape(category['name'])}» и её товары удалены.")
+    await callback.answer("Категория удалена.")
+
+
+@router.callback_query(F.data == "admcat:deletecat_cancel")
+async def delete_category_cancel(callback: CallbackQuery):
+    await callback.message.edit_text("Удаление отменено.")
+    await callback.answer()
 
 
 @router.callback_query(F.data == "admcat:rename_category")
