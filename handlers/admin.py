@@ -97,14 +97,20 @@ async def show_order(target, status_filter: str, index: int, edit_message: bool 
 
 async def open_admin_panel(message: Message):
     counts = get_order_counts()
+    table = (
+        "СТАТУС          КОЛИЧЕСТВО\n"
+        "────────────────────\n"
+        f"Новые           {counts.get('pending', 0):>5}\n"
+        f"Принятые        {counts.get('accepted', 0):>5}\n"
+        f"Отклонённые     {counts.get('rejected', 0):>5}\n"
+        f"Завершённые     {counts.get('completed', 0):>5}"
+    )
     await message.answer(
-        "<b>MINIBIZ · ADMIN</b>\n"
-        "<i>Панель управления заказами</i>\n\n"
-        f"🆕 Новые: <b>{counts.get('pending', 0)}</b>\n"
-        f"✅ Принятые: <b>{counts.get('accepted', 0)}</b>\n"
-        f"❌ Отклонённые: <b>{counts.get('rejected', 0)}</b>\n"
-        f"📦 Завершённые: <b>{counts.get('completed', 0)}</b>\n\n"
-        "Выберите нужный раздел.",
+        "<b>MINIBIZ · АДМИН-ПАНЕЛЬ</b>\n"
+        "<i>Управление заказами и каталогом</i>\n\n"
+        f"<pre>{table}</pre>\n"
+        "1. Откройте нужный раздел заказов.\n"
+        "2. Для товаров и категорий нажмите «Управление каталогом».",
         reply_markup=admin_main_keyboard(),
     )
 

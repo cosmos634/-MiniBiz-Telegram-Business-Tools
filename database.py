@@ -292,6 +292,13 @@ def rename_category(category_id: int, name: str):
 
 def delete_category(category_id: int):
     with _db() as connection:
+        # Products in the category are removed by ON DELETE CASCADE.
+        # Remove their cart references first because cart_items is intentionally independent.
+        connection.execute(
+            """DELETE FROM cart_items WHERE product_id IN
+               (SELECT id FROM products WHERE category_id=?)""",
+            (category_id,),
+        )
         connection.execute("DELETE FROM categories WHERE id=?", (category_id,))
 
 

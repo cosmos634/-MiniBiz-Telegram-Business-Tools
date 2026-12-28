@@ -148,11 +148,12 @@ def admin_order_keyboard(order_id: int, status: str, index: int, total: int, sta
 
 def catalog_admin_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="➕ Новая категория", callback_data="admcat:add_category")],
+        [InlineKeyboardButton(text="➕ Добавить категорию", callback_data="admcat:add_category")],
+        [InlineKeyboardButton(text="✏️ Переименовать категорию", callback_data="admcat:rename_category")],
+        [InlineKeyboardButton(text="🗑 Удалить категорию", callback_data="admcat:delete_category")],
         [InlineKeyboardButton(text="🍽 Добавить товар", callback_data="admcat:add_product")],
         [InlineKeyboardButton(text="✏️ Изменить товар / фото", callback_data="admcat:edit_product")],
         [InlineKeyboardButton(text="🗑 Удалить товар", callback_data="admcat:delete_product")],
-        [InlineKeyboardButton(text="✏️ Переименовать категорию", callback_data="admcat:rename_category")],
     ])
 
 
