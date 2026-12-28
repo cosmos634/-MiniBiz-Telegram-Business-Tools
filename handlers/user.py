@@ -4,6 +4,7 @@ from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, InputMediaPhoto, Message, ReplyKeyboardRemove
+from aiogram.exceptions import TelegramBadRequest
 
 from config import ADMIN_IDS
 from database import (
@@ -29,7 +30,7 @@ from keyboards import (
     user_main_keyboard,
 )
 from products import get_category, get_category_products, get_product, get_product_image
-from database import get_categories
+from database import get_customer_categories
 from states import ContactAdminForm, OrderForm
 
 router = Router()
@@ -51,19 +52,24 @@ def is_admin(user_id: int) -> bool:
 
 
 async def show_categories(target, edit: bool = False):
-    categories = get_categories()
+    # Customers only see categories that currently contain at least one product.
+    categories = get_customer_categories()
     text = (
         "<b>КАТЕГОРИИ КАТАЛОГА</b>\nВыберите раздел, чтобы посмотреть ассортимент."
         if categories else
-        "<b>КАТАЛОГ ПОКА ПУСТ</b>\nАдминистратор ещё не добавил категории."
+        "<b>КАТАЛОГ ПОКА ПУСТ</b>\nСейчас доступных блюд нет."
     )
     markup = categories_keyboard(categories)
     if isinstance(target, CallbackQuery):
         message = target.message
-        if message.photo:
-            await message.edit_caption(caption=text, reply_markup=markup)
-        else:
-            await message.edit_text(text, reply_markup=markup)
+        try:
+            if message.photo:
+                await message.edit_caption(caption=text, reply_markup=markup)
+            else:
+                await message.edit_text(text, reply_markup=markup)
+        except TelegramBadRequest:
+            # If Telegram refuses to edit the current product message, still show categories.
+            await message.answer(text, reply_markup=markup)
     else:
         await target.answer(text, reply_markup=markup)
 
@@ -168,8 +174,9 @@ async def catalog_button(message: Message, state: FSMContext):
 
 @router.callback_query(F.data == "catalog:categories")
 async def catalog_categories(callback: CallbackQuery):
-    await show_categories(callback, edit=True)
+    # Acknowledge immediately so the Telegram button does not keep spinning.
     await callback.answer()
+    await show_categories(callback, edit=True)
 
 
 @router.callback_query(F.data.startswith("category:"))
