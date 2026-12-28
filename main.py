@@ -7,7 +7,7 @@ from aiogram.enums import ParseMode
 
 from config import BOT_TOKEN
 from database import init_db
-from handlers import admin_router, user_router
+from handlers import admin_router, catalog_admin_router, user_router
 
 
 async def main():
@@ -24,7 +24,7 @@ async def main():
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher()
-    dp.include_routers(admin_router, user_router)
+    dp.include_routers(admin_router, catalog_admin_router, user_router)
 
     try:
         await dp.start_polling(bot)
