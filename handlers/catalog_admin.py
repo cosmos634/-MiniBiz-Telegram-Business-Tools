@@ -133,7 +133,7 @@ async def add_product_description(message: Message, state: FSMContext):
 async def add_product_price(message: Message, state: FSMContext):
     try:
         price = int((message.text or "").strip())
-        if price < 0:
+        if price <= 0:
             raise ValueError
     except ValueError:
         await message.answer("Цена должна быть целым положительным числом.")
@@ -232,7 +232,7 @@ async def edit_product_description(message: Message, state: FSMContext):
 async def edit_product_price(message: Message, state: FSMContext):
     try:
         price = int((message.text or "").strip())
-        if price < 0:
+        if price <= 0:
             raise ValueError
     except ValueError:
         await message.answer("Цена должна быть целым положительным числом.")
