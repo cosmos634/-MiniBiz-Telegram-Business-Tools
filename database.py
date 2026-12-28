@@ -275,8 +275,22 @@ def get_order_counts():
 
 # Dynamic catalog CRUD. Product photos are stored as Telegram file_id values.
 def get_categories():
+    """Return every category, including empty ones (admin management)."""
     with _db() as connection:
         return connection.execute("SELECT id, name FROM categories ORDER BY id").fetchall()
+
+
+def get_customer_categories():
+    """Return only categories that contain at least one product."""
+    with _db() as connection:
+        return connection.execute(
+            """SELECT c.id, c.name
+               FROM categories AS c
+               WHERE EXISTS (
+                   SELECT 1 FROM products AS p WHERE p.category_id = c.id
+               )
+               ORDER BY c.id"""
+        ).fetchall()
 
 
 def add_category(name: str) -> int:
@@ -292,13 +306,14 @@ def rename_category(category_id: int, name: str):
 
 def delete_category(category_id: int):
     with _db() as connection:
-        # Products in the category are removed by ON DELETE CASCADE.
-        # Remove their cart references first because cart_items is intentionally independent.
+        # Explicitly delete products as well: older databases may have been created
+        # before the products.category_id ON DELETE CASCADE constraint existed.
         connection.execute(
             """DELETE FROM cart_items WHERE product_id IN
                (SELECT id FROM products WHERE category_id=?)""",
             (category_id,),
         )
+        connection.execute("DELETE FROM products WHERE category_id=?", (category_id,))
         connection.execute("DELETE FROM categories WHERE id=?", (category_id,))
 
 
