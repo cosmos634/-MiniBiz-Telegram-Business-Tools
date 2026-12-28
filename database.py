@@ -348,4 +348,5 @@ def update_product_photo(product_id: int, image_file_id: str | None):
 
 def delete_product(product_id: int):
     with _db() as connection:
+        connection.execute("DELETE FROM cart_items WHERE product_id=?", (product_id,))
         connection.execute("DELETE FROM products WHERE id=?", (product_id,))
