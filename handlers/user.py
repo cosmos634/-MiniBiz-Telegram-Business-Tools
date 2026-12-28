@@ -170,7 +170,7 @@ async def category_handler(callback: CallbackQuery):
     if not get_category(category_id):
         await callback.answer("Категория не найдена.", show_alert=True)
         return
-    await show_product(callback, category_id, 0)
+    await show_product(callback, category_id, 0, edit=True)
     await callback.answer()
 
 
