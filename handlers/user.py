@@ -3,7 +3,7 @@ from html import escape
 from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, FSInputFile, Message, ReplyKeyboardRemove
+from aiogram.types import CallbackQuery, FSInputFile, InputMediaPhoto, Message, ReplyKeyboardRemove
 
 from config import ADMIN_IDS
 from database import (
@@ -56,18 +56,12 @@ async def show_categories(message: Message):
     )
 
 
-async def show_product(target, category_id: str, index: int):
+async def show_product(target, category_id: str, index: int, edit: bool = False):
     category = get_category(category_id)
     products = get_category_products(category_id)
     if not category or not products:
         await target.answer("В этой категории пока нет товаров.")
         return
-
-    if isinstance(target, CallbackQuery):
-        try:
-            await target.message.delete()
-        except Exception:
-            pass
 
     index = max(0, min(index, len(products) - 1))
     product = products[index]
@@ -80,24 +74,36 @@ async def show_product(target, category_id: str, index: int):
     markup = product_keyboard(category_id, index, len(products), product["id"])
     image_path = get_product_image(product)
 
-    if image_path:
-        if isinstance(target, CallbackQuery):
-            await target.message.answer_photo(FSInputFile(image_path), caption=caption, reply_markup=markup)
+    if isinstance(target, CallbackQuery):
+        message = target.message
+        if edit and message.photo and image_path:
+            await message.edit_media(
+                media=InputMediaPhoto(media=FSInputFile(image_path), caption=caption),
+                reply_markup=markup,
+            )
+        elif edit and not image_path and not message.photo:
+            await message.edit_text(caption, reply_markup=markup)
+        elif edit and message.photo and not image_path:
+            await message.edit_caption(caption=caption, reply_markup=markup)
+        elif image_path:
+            await message.answer_photo(FSInputFile(image_path), caption=caption, reply_markup=markup)
         else:
-            await target.answer_photo(FSInputFile(image_path), caption=caption, reply_markup=markup)
+            await message.answer(caption, reply_markup=markup)
+    elif image_path:
+        await target.answer_photo(FSInputFile(image_path), caption=caption, reply_markup=markup)
     else:
-        if isinstance(target, CallbackQuery):
-            await target.message.answer(caption, reply_markup=markup)
-        else:
-            await target.answer(caption, reply_markup=markup)
+        await target.answer(caption, reply_markup=markup)
 
 
-async def render_cart(message: Message):
-    rows = get_cart(message.from_user.id)
+async def render_cart(message: Message, telegram_id: int | None = None, edit: bool = False):
+    telegram_id = telegram_id or message.from_user.id
+    rows = get_cart(telegram_id)
     if not rows:
-        await message.answer(
-            "<b>ВАША КОРЗИНА</b>\nПока здесь пусто. Загляните в каталог и добавьте товары.",
-        )
+        text = "<b>ВАША КОРЗИНА</b>\nПока здесь пусто. Загляните в каталог и добавьте товары."
+        if edit:
+            await message.edit_text(text)
+        else:
+            await message.answer(text)
         return
 
     lines = ["<b>ВАША КОРЗИНА</b>", ""]
@@ -120,7 +126,10 @@ async def render_cart(message: Message):
             "price": product["price"],
         })
     lines.extend(["", f"<b>ИТОГО: {money(total)}</b>"])
-    await message.answer("\n".join(lines), reply_markup=cart_keyboard(items))
+    if edit:
+        await message.edit_text("\n".join(lines), reply_markup=cart_keyboard(items))
+    else:
+        await message.answer("\n".join(lines), reply_markup=cart_keyboard(items))
 
 
 @router.message(CommandStart())
@@ -163,7 +172,7 @@ async def category_handler(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("product_nav:"))
 async def product_navigation(callback: CallbackQuery):
     _, category_id, index = callback.data.split(":")
-    await show_product(callback, category_id, int(index))
+    await show_product(callback, category_id, int(index), edit=True)
     await callback.answer()
 
 
@@ -190,7 +199,7 @@ async def cart_button(message: Message):
 
 @router.callback_query(F.data == "cart:show")
 async def cart_show_callback(callback: CallbackQuery):
-    await render_cart(callback.message)
+    await render_cart(callback.message, callback.from_user.id, edit=True)
     await callback.answer()
 
 
@@ -221,7 +230,7 @@ async def cart_del_handler(callback: CallbackQuery):
 @router.callback_query(F.data == "cart:clear")
 async def cart_clear_handler(callback: CallbackQuery):
     clear_cart(callback.from_user.id)
-    await callback.message.answer("Корзина очищена.")
+    await callback.message.edit_text("<b>ВАША КОРЗИНА</b>\nКорзина очищена.")
     await callback.answer()
 
 
