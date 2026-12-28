@@ -69,6 +69,44 @@ def init_db():
             )
             """
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                category_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                price INTEGER NOT NULL DEFAULT 0,
+                image_file_id TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE CASCADE
+            )
+        """)
+        # Initial demo catalog is inserted only for a new database.
+        if connection.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:
+            connection.executemany(
+                "INSERT INTO categories(name) VALUES (?)",
+                [("Напитки",), ("Десерты",)],
+            )
+            category_ids = {
+                row["name"]: row["id"]
+                for row in connection.execute("SELECT id, name FROM categories")
+            }
+            connection.executemany(
+                """INSERT INTO products(category_id, name, description, price)
+                   VALUES (?, ?, ?, ?)""",
+                [
+                    (category_ids["Напитки"], "Классический кофе", "Свежесваренный классический кофе.", 18000),
+                    (category_ids["Напитки"], "Капучино", "Эспрессо с нежной молочной пеной.", 22000),
+                    (category_ids["Десерты"], "Шоколадный торт", "Нежный десерт с насыщенным шоколадным вкусом.", 25000),
+                ],
+            )
 
 
 def add_cart_item(telegram_id: int, product_id: int, quantity: int = 1):
@@ -233,3 +271,82 @@ def get_order_counts():
             "SELECT status, COUNT(*) AS amount FROM orders GROUP BY status"
         ).fetchall()
         return {row["status"]: row["amount"] for row in rows}
+
+
+# Dynamic catalog CRUD. Product photos are stored as Telegram file_id values.
+def get_categories():
+    with _db() as connection:
+        return connection.execute("SELECT id, name FROM categories ORDER BY id").fetchall()
+
+
+def add_category(name: str) -> int:
+    with _db() as connection:
+        cursor = connection.execute("INSERT INTO categories(name) VALUES (?)", (name.strip(),))
+        return int(cursor.lastrowid)
+
+
+def rename_category(category_id: int, name: str):
+    with _db() as connection:
+        connection.execute("UPDATE categories SET name=? WHERE id=?", (name.strip(), category_id))
+
+
+def delete_category(category_id: int):
+    with _db() as connection:
+        connection.execute("DELETE FROM categories WHERE id=?", (category_id,))
+
+
+def get_products(category_id: int | None = None):
+    with _db() as connection:
+        if category_id is None:
+            return connection.execute(
+                """SELECT p.*, c.name AS category_name FROM products p
+                   JOIN categories c ON c.id=p.category_id ORDER BY p.id"""
+            ).fetchall()
+        return connection.execute(
+            """SELECT p.*, c.name AS category_name FROM products p
+               JOIN categories c ON c.id=p.category_id
+               WHERE p.category_id=? ORDER BY p.id""",
+            (category_id,),
+        ).fetchall()
+
+
+def get_product_by_id(product_id: int):
+    with _db() as connection:
+        return connection.execute(
+            """SELECT p.*, c.name AS category_name FROM products p
+               JOIN categories c ON c.id=p.category_id WHERE p.id=?""",
+            (product_id,),
+        ).fetchone()
+
+
+def add_product(category_id: int, name: str, description: str, price: int, image_file_id: str | None = None) -> int:
+    with _db() as connection:
+        cursor = connection.execute(
+            """INSERT INTO products(category_id, name, description, price, image_file_id)
+               VALUES (?, ?, ?, ?, ?)""",
+            (category_id, name.strip(), description.strip(), price, image_file_id),
+        )
+        return int(cursor.lastrowid)
+
+
+def update_product(product_id: int, name: str, description: str, price: int, category_id: int):
+    with _db() as connection:
+        connection.execute(
+            """UPDATE products SET name=?, description=?, price=?, category_id=?
+               WHERE id=?""",
+            (name.strip(), description.strip(), price, category_id, product_id),
+        )
+
+
+def update_product_photo(product_id: int, image_file_id: str | None):
+    with _db() as connection:
+        connection.execute(
+            "UPDATE products SET image_file_id=? WHERE id=?",
+            (image_file_id, product_id),
+        )
+
+
+def delete_product(product_id: int):
+    with _db() as connection:
+        connection.execute("DELETE FROM cart_items WHERE product_id=?", (product_id,))
+        connection.execute("DELETE FROM products WHERE id=?", (product_id,))
