@@ -212,7 +212,7 @@ async def cart_show_callback(callback: CallbackQuery):
 async def cart_inc_handler(callback: CallbackQuery):
     product_id = int(callback.data.split(":", 1)[1])
     change_cart_quantity(callback.from_user.id, product_id, 1)
-    await render_cart(callback.message)
+    await render_cart(callback.message, callback.from_user.id, edit=True)
     await callback.answer("Количество обновлено.")
 
 
@@ -220,7 +220,7 @@ async def cart_inc_handler(callback: CallbackQuery):
 async def cart_dec_handler(callback: CallbackQuery):
     product_id = int(callback.data.split(":", 1)[1])
     change_cart_quantity(callback.from_user.id, product_id, -1)
-    await render_cart(callback.message)
+    await render_cart(callback.message, callback.from_user.id, edit=True)
     await callback.answer()
 
 
@@ -228,7 +228,7 @@ async def cart_dec_handler(callback: CallbackQuery):
 async def cart_del_handler(callback: CallbackQuery):
     product_id = int(callback.data.split(":", 1)[1])
     delete_cart_item(callback.from_user.id, product_id)
-    await render_cart(callback.message)
+    await render_cart(callback.message, callback.from_user.id, edit=True)
     await callback.answer("Товар удалён.")
 
 
