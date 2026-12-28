@@ -159,7 +159,7 @@ async def catalog_button(message: Message, state: FSMContext):
 async def catalog_categories(callback: CallbackQuery):
     await callback.message.answer(
         "<b>КАТЕГОРИИ</b>\nВыберите раздел каталога.",
-        reply_markup=categories_keyboard(CATEGORIES),
+        reply_markup=categories_keyboard(get_categories()),
     )
     await callback.answer()
 
