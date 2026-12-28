@@ -35,9 +35,9 @@ async def show_catalog_admin(message: Message):
     if not categories:
         lines.append("Категорий пока нет.")
     summary = (
-        f"<b>КАТАЛОГ · ОБЗОР</b>\\n"
-        f"Категорий: <b>{len(categories)}</b> · Товаров: <b>{len(products)}</b>\\n\\n"
-        f"<pre>{escape(chr(10).join(lines))}</pre>\\n"
+        f"<b>КАТАЛОГ · ОБЗОР</b>\n"
+        f"Категорий: <b>{len(categories)}</b> · Товаров: <b>{len(products)}</b>\n\n"
+        f"<pre>{escape(chr(10).join(lines))}</pre>\n"
         "Выберите действие ниже."
     )
     await message.answer(summary, reply_markup=catalog_admin_keyboard())
@@ -332,7 +332,7 @@ async def delete_category_selected(callback: CallbackQuery):
         await callback.answer("Категория не найдена.", show_alert=True)
         return
     await callback.message.edit_text(
-        f"<b>Удалить категорию «{escape(category['name'])}»?</b>\\n"
+        f"<b>Удалить категорию «{escape(category['name'])}»?</b>\n"
         "Все товары этой категории также будут удалены. Действие нельзя отменить.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🗑 Да, удалить", callback_data=f"admcat:deletecat_confirm:{category_id}")],
