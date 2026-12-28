@@ -28,7 +28,8 @@ from keyboards import (
     product_keyboard,
     user_main_keyboard,
 )
-from products import CATEGORIES, PRODUCTS, get_category, get_category_products, get_product, get_product_image
+from products import get_category, get_category_products, get_product, get_product_image
+from database import get_categories
 from states import ContactAdminForm, OrderForm
 
 router = Router()
@@ -52,7 +53,7 @@ def is_admin(user_id: int) -> bool:
 async def show_categories(message: Message):
     await message.answer(
         "<b>НАША КОЛЛЕКЦИЯ</b>\nВыберите категорию, чтобы посмотреть ассортимент.",
-        reply_markup=categories_keyboard(CATEGORIES),
+        reply_markup=categories_keyboard(get_categories()),
     )
 
 
@@ -78,7 +79,7 @@ async def show_product(target, category_id: str, index: int, edit: bool = False)
         message = target.message
         if edit and message.photo and image_path:
             await message.edit_media(
-                media=InputMediaPhoto(media=FSInputFile(image_path), caption=caption),
+                media=InputMediaPhoto(media=image_path, caption=caption),
                 reply_markup=markup,
             )
         elif edit and not image_path and not message.photo:
@@ -86,11 +87,11 @@ async def show_product(target, category_id: str, index: int, edit: bool = False)
         elif edit and message.photo and not image_path:
             await message.edit_caption(caption=caption, reply_markup=markup)
         elif image_path:
-            await message.answer_photo(FSInputFile(image_path), caption=caption, reply_markup=markup)
+            await message.answer_photo(image_path, caption=caption, reply_markup=markup)
         else:
             await message.answer(caption, reply_markup=markup)
     elif image_path:
-        await target.answer_photo(FSInputFile(image_path), caption=caption, reply_markup=markup)
+        await target.answer_photo(image_path, caption=caption, reply_markup=markup)
     else:
         await target.answer(caption, reply_markup=markup)
 
@@ -100,7 +101,9 @@ async def render_cart(message: Message, telegram_id: int | None = None, edit: bo
     rows = get_cart(telegram_id)
     if not rows:
         text = "<b>ВАША КОРЗИНА</b>\nПока здесь пусто. Загляните в каталог и добавьте товары."
-        if edit:
+        if edit and message.photo:
+            await message.edit_caption(caption=text)
+        elif edit:
             await message.edit_text(text)
         else:
             await message.answer(text)
@@ -126,7 +129,9 @@ async def render_cart(message: Message, telegram_id: int | None = None, edit: bo
             "price": product["price"],
         })
     lines.extend(["", f"<b>ИТОГО: {money(total)}</b>"])
-    if edit:
+    if edit and message.photo:
+        await message.edit_caption(caption="\n".join(lines), reply_markup=cart_keyboard(items))
+    elif edit:
         await message.edit_text("\n".join(lines), reply_markup=cart_keyboard(items))
     else:
         await message.answer("\n".join(lines), reply_markup=cart_keyboard(items))
@@ -230,7 +235,10 @@ async def cart_del_handler(callback: CallbackQuery):
 @router.callback_query(F.data == "cart:clear")
 async def cart_clear_handler(callback: CallbackQuery):
     clear_cart(callback.from_user.id)
-    await callback.message.edit_text("<b>ВАША КОРЗИНА</b>\nКорзина очищена.")
+    if callback.message.photo:
+        await callback.message.edit_caption(caption="<b>ВАША КОРЗИНА</b>\nКорзина очищена.")
+    else:
+        await callback.message.edit_text("<b>ВАША КОРЗИНА</b>\nКорзина очищена.")
     await callback.answer()
 
 
