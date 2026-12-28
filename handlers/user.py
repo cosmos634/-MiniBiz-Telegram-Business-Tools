@@ -53,9 +53,9 @@ def is_admin(user_id: int) -> bool:
 async def show_categories(target, edit: bool = False):
     categories = get_categories()
     text = (
-        "<b>КАТЕГОРИИ КАТАЛОГА</b>\\nВыберите раздел, чтобы посмотреть ассортимент."
+        "<b>КАТЕГОРИИ КАТАЛОГА</b>\nВыберите раздел, чтобы посмотреть ассортимент."
         if categories else
-        "<b>КАТАЛОГ ПОКА ПУСТ</b>\\nАдминистратор ещё не добавил категории."
+        "<b>КАТАЛОГ ПОКА ПУСТ</b>\nАдминистратор ещё не добавил категории."
     )
     markup = categories_keyboard(categories)
     if isinstance(target, CallbackQuery):
