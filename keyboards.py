@@ -169,3 +169,53 @@ def catalog_product_select_keyboard(products, action: str):
         [InlineKeyboardButton(text=f"{row['name']} · {row['category_name']}", callback_data=f"admcat:{action}:{row['id']}")]
         for row in products
     ])
+
+
+def admin_orders_page_keyboard(orders, status_filter: str, page: int, total: int, search: str | None = None):
+    rows = []
+    for order in orders:
+        customer = order["customer_name"] or "Клиент"
+        rows.append([
+            InlineKeyboardButton(
+                text=f"№{order['id']} · {customer[:22]} · {order['price']:,} TJS",
+                callback_data=f"order_open:{order['id']}:{status_filter}:{page}",
+            )
+        ])
+
+    pages = max(1, (total + 4) // 5)
+    navigation = []
+    if page > 0:
+        navigation.append(InlineKeyboardButton(
+            text="◀️ Назад",
+            callback_data=f"orders_page:{status_filter}:{page - 1}",
+        ))
+    navigation.append(InlineKeyboardButton(
+        text=f"{page + 1}/{pages}",
+        callback_data="catalog:noop",
+    ))
+    if page + 1 < pages:
+        navigation.append(InlineKeyboardButton(
+            text="Вперёд ▶️",
+            callback_data=f"orders_page:{status_filter}:{page + 1}",
+        ))
+    if navigation:
+        rows.append(navigation)
+
+    rows.append([InlineKeyboardButton(text="🔎 Новый поиск", callback_data="orders_search:help")])
+    rows.append([InlineKeyboardButton(text="⚙️ Админ-панель", callback_data="orders_admin:home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def admin_order_detail_keyboard(order_id: int, status: str, status_filter: str, page: int):
+    rows = []
+    if status == "pending":
+        rows.append([
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"order_status:{order_id}:accepted:{status_filter}:{page}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"order_status:{order_id}:rejected:{status_filter}:{page}"),
+        ])
+    elif status == "accepted":
+        rows.append([
+            InlineKeyboardButton(text="📦 Завершить", callback_data=f"order_status:{order_id}:completed:{status_filter}:{page}")
+        ])
+    rows.append([InlineKeyboardButton(text="↩️ К списку", callback_data=f"orders_page:{status_filter}:{page}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
