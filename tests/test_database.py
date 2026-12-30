@@ -67,7 +67,7 @@ class MiniBizDatabaseTests(unittest.TestCase):
 
     def test_status_filter_and_search(self):
         pending_id = self.make_order(name="Alice Example", phone="+992900001111")
-        accepted_id = self.make_order(name="Bob Example", phone="+992900002222")
+        accepted_id = self.make_order(name="Bob Example", phone="+992900002222", telegram_id=654321)
         database.update_order_status(accepted_id, "accepted")
 
         self.assertEqual(order_queries.count_orders("pending"), 1)
