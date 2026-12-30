@@ -1,3 +1,4 @@
+import logging
 from html import escape
 
 from aiogram import F, Router
@@ -33,6 +34,7 @@ from database import get_categories
 from states import ContactAdminForm, OrderForm
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 STATUS_LABELS = {
     "pending": "Ожидает подтверждения",
@@ -345,7 +347,7 @@ async def phone_handler(message: Message, state: FSMContext):
                 reply_markup=admin_order_keyboard(order_id, "pending", 0, 1, "pending"),
             )
         except Exception:
-            pass
+            logger.exception("Telegram API call failed while notifying order customer/admin")
 
 
 @router.message(F.text == BTN_MY_ORDERS)
@@ -395,7 +397,7 @@ async def contact_message_handler(message: Message, state: FSMContext):
             await message.bot.send_message(admin_id, text)
             delivered += 1
         except Exception:
-            pass
+            logger.exception("Telegram API call failed while notifying order customer/admin")
     await state.clear()
     await message.answer(
         "Сообщение передано администратору." if delivered
