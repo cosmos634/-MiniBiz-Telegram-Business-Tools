@@ -49,7 +49,7 @@ async def main():
     dp = Dispatcher()
     dp.include_routers(admin_router, catalog_admin_router, user_router)
 
-    @dp.error()
+    @dp.errors()
     async def global_error_handler(event: ErrorEvent):
         logger.error(
             "Unhandled update error: %s",
@@ -60,7 +60,6 @@ async def main():
                 event.exception.__traceback__,
             ),
         )
-        return True
 
     try:
         await dp.start_polling(bot)
