@@ -1,3 +1,4 @@
+import logging
 from html import escape
 
 from aiogram import F, Router
@@ -25,6 +26,7 @@ from keyboards import (
 )
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 STATUS_LABELS = {
     "pending": "🆕 Ожидает подтверждения",
