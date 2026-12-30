@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 
 from config import DB_PATH
 
@@ -27,7 +28,7 @@ def count_orders(status: str = "all", search: str | None = None) -> int:
             customer_name LIKE ? OR phone LIKE ?
         )"""
         params.extend([term] * 5)
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         return int(connection.execute(query, params).fetchone()[0])
 
 
