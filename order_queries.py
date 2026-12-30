@@ -50,13 +50,13 @@ def get_order_page(status: str = "all", page: int = 0, search: str | None = None
         params.extend([term] * 5)
     query += " ORDER BY id DESC LIMIT ? OFFSET ?"
     params.extend([PAGE_SIZE, page * PAGE_SIZE])
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         return connection.execute(query, params).fetchall()
 
 
 def find_orders(search: str, limit: int = 50):
     term = f"%{search.strip()}%"
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         return connection.execute(
             """SELECT * FROM orders
                WHERE CAST(id AS TEXT) LIKE ?
