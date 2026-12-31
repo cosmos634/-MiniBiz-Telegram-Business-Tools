@@ -1,3 +1,4 @@
+import logging
 from html import escape
 
 from aiogram import F, Router
@@ -24,6 +25,7 @@ from keyboards import (
 )
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 STATUS_LABELS = {
     "pending": "🆕 Ожидает подтверждения",
@@ -191,4 +193,4 @@ async def order_status_handler(callback: CallbackQuery):
             f"Статус вашего заказа №{order_id}: <b>{STATUS_LABELS[updated['status']]}</b>",
         )
     except Exception:
-        pass
+        logger.exception("Could not notify customer about order %s", order_id)
