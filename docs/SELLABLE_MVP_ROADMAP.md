@@ -3,9 +3,9 @@
 This roadmap defines the minimum work required before MiniBiz is delivered to a paying small-business customer. The goal is a reliable, configurable Telegram storefront—not an overbuilt commerce platform.
 
 ## Release gate 0 — Integrate and protect existing work
-- Resolve PR #4 conflicts against the latest main without dropping the existing cart/catalog work.
-- Keep PR #4's order pagination, search, SQLite backup, logging, and database tests.
-- Run the full test suite on the integrated branch and verify GitHub Actions.
+- Treat the current `main` branch as the only source of truth for this implementation; PR #4 is excluded.
+- Build and verify order pagination/search, SQLite backup, logging, and database tests directly on the PR #5 branch.
+- Run the full test suite on the PR #5 branch and verify GitHub Actions.
 - Review database schema changes and backup/restore behavior before deployment.
 
 ## Release gate 1 — Customer ordering must work end to end
