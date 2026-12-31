@@ -8,9 +8,10 @@ from config import DB_PATH
 
 def _connect() -> sqlite3.Connection:
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
+    connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 10000")
     return connection
 
 
@@ -110,13 +111,15 @@ def init_db():
 
 
 def add_cart_item(telegram_id: int, product_id: int, quantity: int = 1):
+    if telegram_id <= 0 or product_id <= 0 or quantity <= 0:
+        raise ValueError("telegram_id, product_id and quantity must be positive")
     with _db() as connection:
         connection.execute(
             """
             INSERT INTO cart_items (telegram_id, product_id, quantity)
             VALUES (?, ?, ?)
             ON CONFLICT(telegram_id, product_id)
-            DO UPDATE SET quantity = quantity + excluded.quantity
+            DO UPDATE SET quantity = MIN(99, quantity + excluded.quantity)
             """,
             (telegram_id, product_id, quantity),
         )
@@ -139,7 +142,7 @@ def change_cart_quantity(telegram_id: int, product_id: int, delta: int):
         else:
             connection.execute(
                 "UPDATE cart_items SET quantity=? WHERE telegram_id=? AND product_id=?",
-                (new_quantity, telegram_id, product_id),
+                (min(new_quantity, 99), telegram_id, product_id),
             )
 
 
@@ -171,7 +174,37 @@ def create_order(
     phone: str,
     items: list[dict],
 ) -> int:
-    total = sum(item["price"] * item["quantity"] for item in items)
+    if not isinstance(telegram_id, int) or telegram_id <= 0:
+        raise ValueError("telegram_id must be a positive integer")
+    if not customer_name or not customer_name.strip() or len(customer_name.strip()) > 80:
+        raise ValueError("customer_name must contain 1 to 80 characters")
+    if not phone or not phone.strip() or len(phone.strip()) > 25:
+        raise ValueError("phone must contain 1 to 25 characters")
+    if not items:
+        raise ValueError("an order must contain at least one item")
+
+    normalized_items = []
+    for item in items:
+        try:
+            product_id = int(item["product_id"])
+            name = str(item["name"]).strip()
+            price = int(item["price"])
+            quantity = int(item["quantity"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("invalid order item") from exc
+        if product_id <= 0 or not name or len(name) > 120:
+            raise ValueError("invalid product identity")
+        if price <= 0 or quantity <= 0 or quantity > 99:
+            raise ValueError("price and quantity must be positive; quantity limit is 99")
+        normalized_items.append({
+            "product_id": product_id, "name": name,
+            "price": price, "quantity": quantity,
+        })
+
+    total = sum(item["price"] * item["quantity"] for item in normalized_items)
+    if total <= 0:
+        raise ValueError("order total must be positive")
+
     with _db() as connection:
         cursor = connection.execute(
             """
@@ -193,7 +226,7 @@ def create_order(
             """,
             [
                 (order_id, item["product_id"], item["name"], item["price"], item["quantity"])
-                for item in items
+                for item in normalized_items
             ],
         )
         connection.execute("DELETE FROM cart_items WHERE telegram_id=?", (telegram_id,))
