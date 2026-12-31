@@ -30,6 +30,9 @@ def _db() -> Iterator[sqlite3.Connection]:
 
 def init_db():
     with _db() as connection:
+        categories_table_existed = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='categories'"
+        ).fetchone() is not None
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS orders (
@@ -89,8 +92,9 @@ def init_db():
                 FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE CASCADE
             )
         """)
-        # Initial demo catalog is inserted only for a new database.
-        if connection.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:
+        # Seed demo content only when the catalog table is first created.
+        # Deleting all categories later must not silently restore demo products.
+        if not categories_table_existed:
             connection.executemany(
                 "INSERT INTO categories(name) VALUES (?)",
                 [("Напитки",), ("Десерты",)],
@@ -180,6 +184,8 @@ def create_order(
         raise ValueError("customer_name must contain 1 to 80 characters")
     if not phone or not phone.strip() or len(phone.strip()) > 25:
         raise ValueError("phone must contain 1 to 25 characters")
+    customer_name = customer_name.strip()
+    phone = phone.strip()
     if not items:
         raise ValueError("an order must contain at least one item")
 
