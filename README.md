@@ -17,6 +17,7 @@ MiniBiz is a Russian-language Telegram storefront built with Python, aiogram 3 a
 - Create, rename and delete categories.
 - Add, edit and delete products, including photos.
 - Review new, accepted, rejected, completed and all orders.
+- Search orders by order number, Telegram ID, username, customer name or phone with paginated results using `/find query`.
 - Accept or reject new orders and complete accepted orders.
 - Customer notifications when an order status changes.
 
