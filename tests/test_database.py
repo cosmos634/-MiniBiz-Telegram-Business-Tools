@@ -88,6 +88,13 @@ class MiniBizDatabaseTests(unittest.TestCase):
         database.delete_category(empty_id)
         self.assertEqual(len(database.get_categories()), 2)
 
+    def test_empty_catalog_stays_empty_after_restart(self):
+        for category in database.get_categories():
+            database.delete_category(category["id"])
+        database.init_db()
+        self.assertEqual(database.get_categories(), [])
+        self.assertEqual(database.get_products(), [])
+
     def test_deleting_category_cleans_its_cart_items(self):
         category = database.get_categories()[0]
         product = database.get_products(category["id"])[0]
