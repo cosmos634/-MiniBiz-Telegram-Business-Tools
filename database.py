@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -115,8 +116,8 @@ def init_db():
 
 
 def add_cart_item(telegram_id: int, product_id: int, quantity: int = 1):
-    if telegram_id <= 0 or product_id <= 0 or quantity <= 0:
-        raise ValueError("telegram_id, product_id and quantity must be positive")
+    if telegram_id <= 0 or product_id <= 0 or quantity <= 0 or quantity > 99:
+        raise ValueError("telegram_id and product_id must be positive; quantity must be 1 to 99")
     with _db() as connection:
         connection.execute(
             """
@@ -411,3 +412,40 @@ def delete_product(product_id: int):
     with _db() as connection:
         connection.execute("DELETE FROM cart_items WHERE product_id=?", (product_id,))
         connection.execute("DELETE FROM products WHERE id=?", (product_id,))
+
+
+def backup_database(keep: int = 10) -> str | None:
+    """Create a consistent SQLite online backup and retain the newest copies."""
+    source_path = Path(DB_PATH)
+    if not source_path.exists() or source_path.stat().st_size == 0:
+        return None
+    if keep < 1:
+        raise ValueError("keep must be at least 1")
+
+    backup_dir = source_path.parent / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    destination = backup_dir / f"{source_path.stem}-{stamp}.sqlite3"
+    source = sqlite3.connect(str(source_path), timeout=10)
+    target = sqlite3.connect(str(destination), timeout=10)
+    try:
+        source.backup(target)
+        integrity = target.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            raise sqlite3.DatabaseError(f"Backup integrity check failed: {integrity}")
+        target.commit()
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
+    finally:
+        target.close()
+        source.close()
+
+    backups = sorted(
+        backup_dir.glob(f"{source_path.stem}-*.sqlite3"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for stale in backups[keep:]:
+        stale.unlink(missing_ok=True)
+    return str(destination)
