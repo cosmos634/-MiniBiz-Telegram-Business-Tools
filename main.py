@@ -6,7 +6,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
-from config import BOT_TOKEN
+from config import ADMIN_IDS, BOT_TOKEN
 from database import backup_database, init_db
 from handlers import admin_router, catalog_admin_router, user_router
 
@@ -15,6 +15,10 @@ async def main():
     if not BOT_TOKEN:
         raise RuntimeError(
             "BOT_TOKEN topilmadi. .env fayl yarating va BOT_TOKEN qiymatini kiriting."
+        )
+    if not ADMIN_IDS:
+        raise RuntimeError(
+            "ADMIN_IDS bo'sh. .env faylida kamida bitta administrator Telegram ID kiriting."
         )
 
     Path("logs").mkdir(parents=True, exist_ok=True)
