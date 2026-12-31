@@ -1,3 +1,4 @@
+import logging
 from html import escape
 
 from aiogram import F, Router
@@ -34,6 +35,7 @@ from database import get_customer_categories
 from states import ContactAdminForm, OrderForm
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 STATUS_LABELS = {
     "pending": "Ожидает подтверждения",
@@ -352,7 +354,7 @@ async def phone_handler(message: Message, state: FSMContext):
                 reply_markup=admin_order_keyboard(order_id, "pending", 0, 1, "pending"),
             )
         except Exception:
-            pass
+            logger.exception("Could not deliver Telegram notification to admin %s", admin_id)
 
 
 @router.message(F.text == BTN_MY_ORDERS)
