@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,6 +88,17 @@ class MiniBizDatabaseTests(unittest.TestCase):
         self.assertEqual(len(database.get_customer_categories()), 2)
         database.delete_category(empty_id)
         self.assertEqual(len(database.get_categories()), 2)
+
+    def test_backup_is_valid_and_restorable(self):
+        self.make_order()
+        backup_path = database.backup_database()
+        self.assertIsNotNone(backup_path)
+        connection = sqlite3.connect(backup_path)
+        try:
+            self.assertEqual(connection.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 1)
+        finally:
+            connection.close()
 
     def test_empty_catalog_stays_empty_after_restart(self):
         for category in database.get_categories():
