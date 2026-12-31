@@ -19,6 +19,7 @@ from keyboards import (
     BTN_ADMIN,
     BTN_ALL_ORDERS,
     BTN_COMPLETED,
+    BTN_FIND_ORDERS,
     BTN_PENDING,
     BTN_REJECTED,
     admin_main_keyboard,
@@ -353,3 +354,24 @@ async def find_order_status(callback: CallbackQuery, state: FSMContext):
             f"Статус заказа №{order_id} обновлён: {STATUS_LABELS[updated['status']]}"
         )
     await callback.answer("Статус обновлён.")
+
+
+@router.message(F.text == BTN_FIND_ORDERS)
+async def find_orders_help(message: Message):
+    if not is_admin(message.from_user.id):
+        await message.answer("Доступ запрещён.")
+        return
+    await message.answer(
+        "Для поиска отправьте команду:\n"
+        "<code>/find запрос</code>\n\n"
+        "Можно искать по номеру заказа, Telegram ID, username, имени или телефону."
+    )
+
+
+@router.callback_query(F.data == "find_home")
+async def find_home_callback(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён.", show_alert=True)
+        return
+    await open_admin_panel(callback.message)
+    await callback.answer()
