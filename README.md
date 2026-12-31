@@ -1,90 +1,95 @@
 # MiniBiz — Telegram Business Tools
 
-Telegram-магазин на **aiogram 3** и стандартном **sqlite3**. Интерфейс бота — на русском языке.
+MiniBiz is a Russian-language Telegram storefront built with Python, aiogram 3 and SQLite. It is intended for a single small business per bot installation.
 
-## Возможности
+## Customer features
 
-- Категории и карточки товаров с фотографиями.
-- Переключение товаров кнопками «Назад / Вперёд».
-- Корзина с добавлением, уменьшением и удалением позиций.
-- Оформление одного заказа из нескольких товаров.
-- Сбор имени и номера телефона клиента.
-- Уведомление администраторов с контактами и username клиента.
-- Разделы админ-панели: новые, принятые, отклонённые, завершённые и все заказы.
-- Просмотр заказов по одному с навигацией.
-- Уведомление клиента при изменении статуса.
-- Сообщение администратору через кнопку «Связаться с нами».
-- SQLite хранит корзины, заказы и позиции заказа. Существующие заказы первой версии сохраняются.
+- Browse categories that contain available products.
+- View product descriptions, prices and Telegram-hosted photos.
+- Add products to a persistent cart; change quantities, remove items or clear the cart.
+- Submit an order with a customer name and phone number.
+- Review previous orders and their current statuses.
+- Contact the business administrator.
 
-## Структура
+## Administrator features
 
-```text
-MiniBiz/
-├── handlers/
-│   ├── __init__.py
-│   ├── admin.py
-│   └── user.py
-├── images/
-│   ├── products/       # Фотографии товаров для каталога
-│   ├── landing_page_promo.png
-│   ├── cosmos_character_sheet.png
-│   ├── telegram_bot_developer_promo.png
-│   ├── restaurant_bot_promo.png
-│   └── character_sheet_duo.png
-├── data/               # SQLite создаётся автоматически
-├── .env.example
-├── config.py
-├── database.py
-├── keyboards.py
-├── main.py
-├── products.py
-├── requirements.txt
-└── states.py
-```
+- Access restricted by numeric Telegram IDs in \`ADMIN_IDS\`.
+- Create, rename and delete categories.
+- Add, edit and delete products, including photos.
+- Review new, accepted, rejected, completed and all orders.
+- Accept or reject new orders and complete accepted orders.
+- Customer notifications when an order status changes.
 
-## Запуск
+## Requirements
 
-Python 3.10+:
+- Python 3.10 or newer.
+- A Telegram bot token created with BotFather.
+- At least one administrator's numeric Telegram ID.
+- An always-on host with outbound internet access to Telegram.
 
-```bash
+## Installation
+
+\`\`\`bash
 git clone https://github.com/cosmos634/-MiniBiz-Telegram-Business-Tools.git
 cd -- -MiniBiz-Telegram-Business-Tools
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 cp .env.example .env
-nano .env
-python main.py
-```
+\`\`\`
 
-В файле `.env` укажите:
+Edit \`.env\`:
 
-```env
-BOT_TOKEN=your_bot_token
+\`\`\`env
+BOT_TOKEN=your_telegram_bot_token
 ADMIN_IDS=123456789
 DB_PATH=data/minibiz.db
-```
+\`\`\`
 
-Укажите числовые Telegram ID администраторов через запятую. Каждый администратор должен хотя бы один раз открыть бота и отправить `/start`, чтобы бот мог присылать ему уведомления.
+Never commit the real bot token or share it with customers. The customer should own their bot token and administrator list. Run the bot:
 
-## Как добавить фотографии товаров
+\`\`\`bash
+python main.py
+\`\`\`
 
-1. Поместите файл, например `cappuccino.jpg`, в `images/products/`.
-2. В `products.py` у нужного товара укажите `"image": "cappuccino.jpg"`.
-3. Перезапустите бота.
+The database is created automatically. A demo catalog is seeded only when the database is first created; deleting all categories will not cause demo products to reappear after restart.
 
-Пять уже имеющихся изображений сохранены под понятными именами. Это рекламные/персонажные материалы, а не фотографии еды, поэтому они не назначены товарам каталога.
+## Data protection and logs
 
-## Админ-панель
+- SQLite uses foreign-key enforcement and a busy timeout.
+- Order creation, order-item insertion and the buyer's cart clearing happen in one database transaction.
+- Cart quantities are bounded to 99 per product.
+- A verified SQLite online backup is created before startup when an existing database is present.
+- Backups are stored under \`data/backups/\` by default and the newest 10 are retained.
+- Application logs are written to both the console and \`logs/minibiz.log\`.
 
-Отправьте `/admin`. Доступ имеют только ID из `ADMIN_IDS`.
+Backups must be copied to storage outside the application host as part of a real customer's recovery plan. A local backup does not protect against loss of the entire server or disk.
 
-Статусы:
-- `pending` — новый заказ;
-- `accepted` — принят;
-- `rejected` — отклонён;
-- `completed` — завершён.
+## Tests
 
-Принятый заказ можно завершить. Все списки показывают заказы по одному, с кнопками навигации.
+Run the automated database suite:
 
-## Примечание
+\`\`\`bash
+python -m unittest discover -s tests -v
+python -m compileall -q .
+\`\`\`
 
-Это MVP без онлайн-оплаты, складского учёта и веб-панели. Демонстрационные товары и цены находятся в `products.py`; замените их на реальные перед запуском магазина.
+GitHub Actions runs these checks on pushes to the development branch and pull requests targeting \`main\`.
+
+## Acceptance checklist before a paid installation
+
+1. Replace the demo catalog with the business's real products, prices and photos.
+2. Confirm all intended administrator Telegram IDs and test access with a non-admin account.
+3. Complete a real customer order from category selection through admin notification.
+4. Accept, reject and complete test orders; verify customer notifications.
+5. Test cart add, increment, decrement, deletion, clear and checkout.
+6. Confirm backup creation and perform a restore test before launch.
+7. Configure the host to restart the process after failure and monitor logs.
+8. Agree with the business on hosting ownership, backup copies, support and update responsibilities.
+
+## Explicit MVP limitations
+
+This release does not include online payments, stock/inventory control, delivery-zone pricing, tax/accounting documents, a web dashboard, multi-tenant SaaS hosting or automated customer support. These must be scoped and priced as separate upgrades.
+
+MiniBiz should be sold as a supervised installation only after the acceptance checklist passes on the actual deployment environment.
