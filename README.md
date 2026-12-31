@@ -1,90 +1,115 @@
 # MiniBiz — Telegram Business Tools
 
-Telegram-магазин на **aiogram 3** и стандартном **sqlite3**. Интерфейс бота — на русском языке.
+MiniBiz is a Russian-language Telegram storefront built with Python, aiogram 3 and SQLite. It is designed as a reusable starter product for small businesses.
 
-## Возможности
+## Customer features
 
-- Категории и карточки товаров с фотографиями.
-- Переключение товаров кнопками «Назад / Вперёд».
-- Корзина с добавлением, уменьшением и удалением позиций.
-- Оформление одного заказа из нескольких товаров.
-- Сбор имени и номера телефона клиента.
-- Уведомление администраторов с контактами и username клиента.
-- Разделы админ-панели: новые, принятые, отклонённые, завершённые и все заказы.
-- Просмотр заказов по одному с навигацией.
-- Уведомление клиента при изменении статуса.
-- Сообщение администратору через кнопку «Связаться с нами».
-- SQLite хранит корзины, заказы и позиции заказа. Существующие заказы первой версии сохраняются.
+- Browse categories and product cards.
+- Navigate products with previous/next buttons.
+- Add products to a persistent cart, change quantities and remove items.
+- Submit one order containing multiple cart items.
+- Provide a customer name and phone number (typed or shared contact).
+- View previous orders and their current status.
+- Send a message to the business administrator.
 
-## Структура
+## Administrator features
 
-```text
-MiniBiz/
-├── handlers/
-│   ├── __init__.py
-│   ├── admin.py
-│   └── user.py
-├── images/
-│   ├── products/       # Фотографии товаров для каталога
-│   ├── landing_page_promo.png
-│   ├── cosmos_character_sheet.png
-│   ├── telegram_bot_developer_promo.png
-│   ├── restaurant_bot_promo.png
-│   └── character_sheet_duo.png
-├── data/               # SQLite создаётся автоматически
-├── .env.example
-├── config.py
-├── database.py
-├── keyboards.py
-├── main.py
-├── products.py
-├── requirements.txt
-└── states.py
-```
+- Admin access restricted by Telegram numeric IDs in \`ADMIN_IDS\`.
+- Manage categories and products from Telegram.
+- Review new, accepted, rejected, completed and all orders.
+- Browse order lists in pages of five.
+- Open an order to view customer details and line items.
+- Accept or reject new orders; complete accepted orders.
+- Search orders with \`/find query\` by order number, Telegram ID, username, customer name or phone.
+- Customer notifications when an order status changes.
 
-## Запуск
+## Requirements
 
-Python 3.10+:
+- Python 3.10 or newer.
+- A Telegram bot token from BotFather.
+- One or more administrator Telegram numeric IDs.
+- A host that can keep a Python process running and access Telegram.
 
-```bash
+Install and run:
+
+\`\`\`bash
 git clone https://github.com/cosmos634/-MiniBiz-Telegram-Business-Tools.git
 cd -- -MiniBiz-Telegram-Business-Tools
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 cp .env.example .env
-nano .env
-python main.py
-```
+\`\`\`
 
-В файле `.env` укажите:
+Edit \`.env\`:
 
-```env
+\`\`\`env
 BOT_TOKEN=your_bot_token
 ADMIN_IDS=123456789
 DB_PATH=data/minibiz.db
-```
+\`\`\`
 
-Укажите числовые Telegram ID администраторов через запятую. Каждый администратор должен хотя бы один раз открыть бота и отправить `/start`, чтобы бот мог присылать ему уведомления.
+Use comma-separated numeric Telegram IDs for multiple administrators. Keep \`.env\` private; never commit the real token. Each administrator should open the bot and send \`/start\` before the bot can message them.
 
-## Как добавить фотографии товаров
+Start:
 
-1. Поместите файл, например `cappuccino.jpg`, в `images/products/`.
-2. В `products.py` у нужного товара укажите `"image": "cappuccino.jpg"`.
-3. Перезапустите бота.
+\`\`\`bash
+python main.py
+\`\`\`
 
-Пять уже имеющихся изображений сохранены под понятными именами. Это рекламные/персонажные материалы, а не фотографии еды, поэтому они не назначены товарам каталога.
+## Tests
 
-## Админ-панель
+Run the automated test suite:
 
-Отправьте `/admin`. Доступ имеют только ID из `ADMIN_IDS`.
+\`\`\`bash
+python -m unittest discover -s tests -v
+\`\`\`
 
-Статусы:
-- `pending` — новый заказ;
-- `accepted` — принят;
-- `rejected` — отклонён;
-- `completed` — завершён.
+GitHub Actions runs the same unit tests on pushes and pull requests.
 
-Принятый заказ можно завершить. Все списки показывают заказы по одному, с кнопками навигации.
+## Data, backup and logs
 
-## Примечание
+- SQLite database path defaults to \`data/minibiz.db\`.
+- Existing database is backed up with SQLite's online backup API at startup, before schema initialization.
+- Up to the latest ten backup files are retained in \`data/backups/\`.
+- Application logs are written to \`logs/minibiz.log\`.
+- Backups and logs may contain customer information. Restrict access, protect the host, and establish a retention policy with the business owner.
+- Back up the database off-device before deploying updates to a live store. Test restore procedures before relying on backups.
 
-Это MVP без онлайн-оплаты, складского учёта и веб-панели. Демонстрационные товары и цены находятся в `products.py`; замените их на реальные перед запуском магазина.
+## Before delivering to a business
+
+1. Set the customer's own bot token and administrator IDs.
+2. Replace demonstration products, categories, descriptions, prices and photos with the business's real catalog.
+3. Confirm the currency and price units. The current display label is TJS.
+4. Test a complete customer order and each admin status transition.
+5. Confirm every administrator can receive messages from the bot.
+6. Configure host restart-on-failure and monitor the log file.
+7. Agree with the customer on hosting, support, backup handling and who owns the bot token and data.
+
+## Current limitations
+
+This is an MVP storefront, not a complete commerce platform. It does not include online payments, delivery-zone/pricing rules, inventory management, tax invoices, a web dashboard, multi-tenant hosting, or automated customer support. Those features must be scoped separately rather than promised as included.
+
+## Project structure
+
+\`\`\`text
+.
+├── handlers/
+│   ├── admin.py
+│   ├── catalog_admin.py
+│   └── user.py
+├── tests/
+│   └── test_database.py
+├── data/                 # SQLite database and backups (runtime)
+├── logs/                 # Runtime logs
+├── .env.example
+├── config.py
+├── database.py
+├── order_queries.py
+├── keyboards.py
+├── main.py
+├── products.py
+├── states.py
+└── requirements.txt
+\`\`\`

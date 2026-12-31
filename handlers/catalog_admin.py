@@ -120,6 +120,9 @@ async def add_product_category_selected(callback: CallbackQuery, state: FSMConte
 
 @router.message(CatalogAdminForm.product_name)
 async def add_product_name(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     name = (message.text or "").strip()
     if len(name) < 2 or len(name) > 80:
         await message.answer("Название должно содержать от 2 до 80 символов.")
@@ -131,6 +134,9 @@ async def add_product_name(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.product_description)
 async def add_product_description(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     description = (message.text or "").strip()
     if len(description) > 500:
         await message.answer("Описание слишком длинное. Максимум 500 символов.")
@@ -142,6 +148,9 @@ async def add_product_description(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.product_price)
 async def add_product_price(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     try:
         price = int((message.text or "").strip())
         if price <= 0:
@@ -156,6 +165,9 @@ async def add_product_price(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.product_photo, F.photo)
 async def add_product_photo(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     data = await state.get_data()
     file_id = message.photo[-1].file_id
     product_id = add_product(
@@ -168,6 +180,9 @@ async def add_product_photo(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.product_photo, Command("skip"))
 async def add_product_without_photo(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     data = await state.get_data()
     product_id = add_product(
         data["category_id"], data["product_name"], data["product_description"],
@@ -219,6 +234,9 @@ async def edit_product_selected(callback: CallbackQuery, state: FSMContext):
 
 @router.message(CatalogAdminForm.edit_product_name)
 async def edit_product_name(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     name = (message.text or "").strip()
     if len(name) < 2 or len(name) > 80:
         await message.answer("Название должно содержать от 2 до 80 символов.")
@@ -230,6 +248,9 @@ async def edit_product_name(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.edit_product_description)
 async def edit_product_description(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     description = (message.text or "").strip()
     if len(description) > 500:
         await message.answer("Описание слишком длинное. Максимум 500 символов.")
@@ -241,6 +262,9 @@ async def edit_product_description(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.edit_product_price)
 async def edit_product_price(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     try:
         price = int((message.text or "").strip())
         if price <= 0:
@@ -255,6 +279,9 @@ async def edit_product_price(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.edit_product_photo, F.photo)
 async def edit_product_photo(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     data = await state.get_data()
     update_product(
         data["product_id"], data["product_name"], data["product_description"],
@@ -267,6 +294,9 @@ async def edit_product_photo(message: Message, state: FSMContext):
 
 @router.message(CatalogAdminForm.edit_product_photo, Command("skip"))
 async def edit_product_keep_photo(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     data = await state.get_data()
     update_product(
         data["product_id"], data["product_name"], data["product_description"],
@@ -359,6 +389,9 @@ async def delete_category_confirmed(callback: CallbackQuery):
 
 @router.callback_query(F.data == "admcat:deletecat_cancel")
 async def delete_category_cancel(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("Доступ запрещён.", show_alert=True)
+        return
     await callback.message.edit_text("Удаление отменено.")
     await callback.answer()
 
@@ -395,6 +428,9 @@ async def rename_category_selected(callback: CallbackQuery, state: FSMContext):
 
 @router.message(CatalogAdminForm.rename_category)
 async def rename_category_save(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await state.clear()
+        return
     name = (message.text or "").strip()
     if len(name) < 2 or len(name) > 50:
         await message.answer("Название должно содержать от 2 до 50 символов.")

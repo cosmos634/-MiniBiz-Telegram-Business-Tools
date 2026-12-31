@@ -1,9 +1,13 @@
+import logging
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
 from config import DB_PATH
+
+logger = logging.getLogger(__name__)
 
 
 def _connect() -> sqlite3.Connection:
@@ -11,6 +15,7 @@ def _connect() -> sqlite3.Connection:
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 5000")
     return connection
 
 
@@ -88,6 +93,17 @@ def init_db():
                 FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE CASCADE
             )
         """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_orders_status_id ON orders(status, id DESC)")
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_orders_telegram_id ON orders(telegram_id)")
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id)")
+        connection.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (1)")
+
         # Initial demo catalog is inserted only for a new database.
         if connection.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:
             connection.executemany(
@@ -357,3 +373,38 @@ def delete_product(product_id: int):
     with _db() as connection:
         connection.execute("DELETE FROM cart_items WHERE product_id=?", (product_id,))
         connection.execute("DELETE FROM products WHERE id=?", (product_id,))
+
+
+def backup_database(keep: int = 10) -> str | None:
+    """Create a consistent SQLite backup using SQLite's online backup API."""
+    source_path = Path(DB_PATH)
+    if not source_path.exists() or source_path.stat().st_size == 0:
+        return None
+
+    backup_dir = source_path.parent / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    destination = backup_dir / f"{source_path.stem}-{stamp}.sqlite3"
+
+    source = sqlite3.connect(str(source_path), timeout=5)
+    target = sqlite3.connect(str(destination), timeout=5)
+    try:
+        source.backup(target)
+        target.commit()
+    except Exception:
+        logger.exception("SQLite backup failed")
+        destination.unlink(missing_ok=True)
+        raise
+    finally:
+        target.close()
+        source.close()
+
+    backups = sorted(
+        backup_dir.glob(f"{source_path.stem}-*.sqlite3"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for stale in backups[max(1, keep):]:
+        stale.unlink(missing_ok=True)
+    logger.info("SQLite backup created: %s", destination)
+    return str(destination)
