@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import database
+import order_queries
 
 
 class MiniBizDatabaseTests(unittest.TestCase):
@@ -12,10 +13,13 @@ class MiniBizDatabaseTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.db_path = str(Path(self.temp_dir.name) / "minibiz.sqlite3")
         self.db_patch = patch.object(database, "DB_PATH", self.db_path)
+        self.query_patch = patch.object(order_queries, "DB_PATH", self.db_path)
         self.db_patch.start()
+        self.query_patch.start()
         database.init_db()
 
     def tearDown(self):
+        self.query_patch.stop()
         self.db_patch.stop()
         self.temp_dir.cleanup()
 
@@ -88,6 +92,29 @@ class MiniBizDatabaseTests(unittest.TestCase):
         self.assertEqual(len(database.get_customer_categories()), 2)
         database.delete_category(empty_id)
         self.assertEqual(len(database.get_categories()), 2)
+
+    def test_order_search_and_pagination(self):
+        created_ids = []
+        for index in range(12):
+            created_ids.append(database.create_order(
+                telegram_id=100000 + index,
+                username=f"customer_{index}",
+                customer_name=f"Customer {index}",
+                phone=f"+99290000{index:04d}",
+                items=[{
+                    "product_id": 1, "name": "Coffee",
+                    "price": 25, "quantity": 1,
+                }],
+            ))
+        self.assertEqual(order_queries.count_orders("all"), 12)
+        first_page = order_queries.get_order_page("all", 0)
+        second_page = order_queries.get_order_page("all", 1)
+        third_page = order_queries.get_order_page("all", 2)
+        self.assertEqual([len(first_page), len(second_page), len(third_page)], [5, 5, 2])
+        self.assertEqual(first_page[0]["id"], created_ids[-1])
+        self.assertEqual(order_queries.count_orders("all", "Customer 1"), 3)
+        self.assertEqual(order_queries.count_orders("all", "+992900000005"), 1)
+        self.assertEqual(order_queries.get_order_page("all", 0, "customer_9")[0]["id"], created_ids[9])
 
     def test_backup_is_valid_and_restorable(self):
         self.make_order()
