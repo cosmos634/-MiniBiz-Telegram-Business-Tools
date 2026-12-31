@@ -17,6 +17,7 @@ BTN_REJECTED = "❌ Отклонённые"
 BTN_COMPLETED = "📦 Завершённые"
 BTN_ALL_ORDERS = "📋 Все заказы"
 BTN_MANAGE_CATALOG = "🗂 Управление каталогом"
+BTN_FIND_ORDERS = "🔎 Поиск заказов"
 
 
 def user_main_keyboard(is_admin: bool = False) -> ReplyKeyboardMarkup:
@@ -35,6 +36,7 @@ def admin_main_keyboard() -> ReplyKeyboardMarkup:
             [KeyboardButton(text=BTN_PENDING), KeyboardButton(text=BTN_ACCEPTED)],
             [KeyboardButton(text=BTN_REJECTED), KeyboardButton(text=BTN_COMPLETED)],
             [KeyboardButton(text=BTN_ALL_ORDERS)],
+            [KeyboardButton(text=BTN_FIND_ORDERS)],
             [KeyboardButton(text=BTN_MANAGE_CATALOG)],
             [KeyboardButton(text=BTN_CATALOG), KeyboardButton(text=BTN_CART)],
         ],
